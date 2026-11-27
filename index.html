@@ -45,15 +45,22 @@ input:focus-visible,button:focus-visible{outline:2px solid #fff;outline-offset:2
 .part small{display:block;color:var(--mut)}
 .part.sel{border-color:#fff;background:#3a3a3a}
 .part:disabled{opacity:.35;cursor:default}
+#cd{font-weight:600;color:var(--red);min-height:1.4em}
 #msg{min-height:1.6em;color:var(--mut)}
 .hide{display:none}
 .final h2{font-size:3rem;color:var(--red)}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+body{-webkit-user-select:none;user-select:none}input{-webkit-user-select:text;user-select:text}
+@media print{body{display:none!important}}
+#shield{position:fixed;inset:0;background:#000;color:#fff;z-index:99;display:grid;place-items:center;text-align:center;font:2rem "Bebas Neue",Impact,sans-serif;padding:20px}
+table{border-collapse:collapse;width:100%;font-size:.85rem}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}th{color:var(--mut)}
+.wrap{overflow-x:auto}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
 <header><div class="logo">tryhackme</div><div id="hud" class="hide">Niveau <b id="hl">1/9</b> Temps <b id="ht">00:00</b> Erreurs <b id="he">0/3</b></div></header>
+<div id="shield" class="hide">Capture d'écran interdite.<br>Reviens sur la page pour continuer.</div>
 <main>
 <section id="intro" class="hero">
 <h1>Assemble le PC.<br>Trouve le mot.</h1>
@@ -65,21 +72,29 @@ input:focus-visible,button:focus-visible{outline:2px solid #fff;outline-offset:2
 <div id="word" aria-label="Mot secret"></div>
 <div class="panel">
 <h2 id="lt"></h2><p id="lp"></p>
+<div id="cd"></div>
 <svg id="board"></svg>
 <div id="parts"></div>
 <p id="msg"></p>
 </div>
 </section>
+<section id="admin" class="hide panel">
+<h2>Résultats du hackathon</h2>
+<p><input id="akey" type="password" placeholder="Clé admin" aria-label="Clé admin"> <button class="btn" id="aload">Voir le classement</button></p>
+<p id="amsg"></p><div class="wrap"><table id="atab"></table></div>
+<div class="row"><button class="btn grey hide" id="acsv">Télécharger le classement (CSV)</button></div>
+</section>
 <section id="out" class="hide panel final">
 <h2>Éliminé</h2>
 <p id="osum"></p>
+<div class="row"><button class="btn grey" onclick="dlCsv()">Télécharger mon résultat (CSV)</button></div>
 <p>Tu as fait 3 erreurs. La partie est terminée et tu ne peux plus participer.</p>
 </section>
 <section id="end" class="hide panel final">
 <h2>Mot trouvé : MÉMORISER</h2>
 <p id="sum"></p>
 <p>Envoie ton résultat pour valider ta place. L'heure d'envoi de l'email départage les équipes.</p>
-<div class="row"><button class="btn" id="mail">Envoyer le résultat par email</button><button class="btn grey" id="copy">Copier le résultat</button></div>
+<div class="row"><button class="btn" id="mail">Envoyer le résultat par email</button><button class="btn grey" id="copy">Copier le résultat</button><button class="btn grey" onclick="dlCsv()">Télécharger mon résultat (CSV)</button></div>
 <p id="cmsg"></p>
 </section>
 </main>
@@ -87,22 +102,24 @@ input:focus-visible,button:focus-visible{outline:2px solid #fff;outline-offset:2
 var TO="dalihr44@gmail.com", WORD="MÉMORISER".split("");
 var SLOTS={cpu:"Processeur (CPU)",ram:"Barrette RAM",bios:"Puce BIOS",nvme:"Port M.2",sata:"Port SATA"};
 var P={
-ram:["RAM DDR5","Mémoire vive, volatile"],
-hdd:["Disque dur HDD","Plateaux magnétiques"],
-ssd:["SSD NVMe","Flash, très rapide, non volatile"],
-rom:["ROM / BIOS","Démarrage de l'ordinateur"],
-reg:["Registres","Au coeur du CPU, les plus rapides"],
-cache:["Cache L3","SRAM dans le processeur"]};
+ram:["RAM DDR5","Mémoire vive, volatile","Volatile · 50–100 ns · quelques Go"],
+hdd:["Disque dur HDD","Plateaux magnétiques","Plateaux magnétiques · 5–10 ms · port SATA"],
+ssd:["SSD NVMe","Flash, très rapide, non volatile","Flash sur carte M.2 · PCIe · plusieurs Go/s"],
+rom:["ROM / BIOS","Démarrage de l'ordinateur","Lecture seule · firmware de démarrage"],
+reg:["Registres","Au coeur du CPU, les plus rapides","< 1 ns · centaines d'octets · dans le cœur du CPU"],
+cache:["Cache L3","SRAM dans le processeur","Accès associatif · 10–20 ns · partagé entre les cœurs"],
+bande:["Bande magnétique","","Accès séquentiel · sauvegarde des serveurs"],
+usb:["Clé USB","","Flash · non volatile · amovible"]};
 var LV=[
 {t:"Niveau 1 : la mémoire vive",p:"Installe la mémoire de travail du PC.",m:[["ram","ram"]]},
 {t:"Niveau 2 : le stockage classique",p:"Branche le disque à plateaux sur le port SATA.",m:[["hdd","sata"]]},
 {t:"Niveau 3 : le stockage rapide",p:"Place le SSD sur le port M.2.",m:[["ssd","nvme"]]},
 {t:"Niveau 4 : la mémoire morte",p:"Installe la puce qui garde le démarrage.",m:[["rom","bios"]]},
 {t:"Niveau 5 : le plus rapide",p:"Place la mémoire la plus rapide, à l'intérieur du processeur.",m:[["reg","cpu"]]},
-{t:"Niveau 6 : volatile ou non",p:"Installe une mémoire volatile et un stockage non volatile rapide.",m:[["ram","ram"],["ssd","nvme"]]},
-{t:"Niveau 7 : démarrer et stocker",p:"Installe la puce de démarrage et le disque à plateaux.",m:[["rom","bios"],["hdd","sata"]]},
-{t:"Niveau 8 : proche du CPU",p:"Place le cache dans le CPU et la RAM sur sa barrette.",m:[["cache","cpu"],["ram","ram"]]},
-{t:"Niveau 9 : carte mère complète",p:"Installe les 5 composants : registres, RAM, ROM, SSD NVMe et HDD.",m:[["reg","cpu"],["ram","ram"],["rom","bios"],["ssd","nvme"],["hdd","sata"]]}];
+{t:"Niveau 6 · difficile : volatile ou non",p:"Installe la mémoire de travail et le stockage Flash rapide. Les noms sont cachés, lis les indices.",m:[["ram","ram"],["ssd","nvme"]],hard:1,time:45,x:["usb"],q:{q:"Quelle est la latence typique d'un SSD ?",o:["≈ 0,1 ms","5–10 ms","< 1 ns"],a:0}},
+{t:"Niveau 7 · difficile : démarrer et stocker",p:"Installe la puce de démarrage et le disque à plateaux. Attention à l'intrus.",m:[["rom","bios"],["hdd","sata"]],hard:1,time:40,x:["bande"],q:{q:"Quel mode d'accès compare l'étiquette de toutes les cases en parallèle ?",o:["Séquentiel","Direct","Associatif"],a:2}},
+{t:"Niveau 8 · difficile : proche du CPU",p:"Place le cache dans le CPU et la RAM sur sa barrette. Deux intrus se cachent.",m:[["cache","cpu"],["ram","ram"]],hard:1,time:35,x:["usb","bande"],q:{q:"Que se passe-t-il lors d'un cache miss ?",o:["Lecture en RAM, puis copie dans le cache","Accès immédiat à la donnée","La donnée est perdue"],a:0}},
+{t:"Niveau 9 · difficile : carte mère complète",p:"Installe les 5 bons composants, sans te tromper d'emplacement. Deux intrus.",m:[["reg","cpu"],["ram","ram"],["rom","bios"],["ssd","nvme"],["hdd","sata"]],hard:1,time:70,x:["usb","bande"],q:{q:"Quelles mémoires sont toutes volatiles ?",o:["Registres, cache, RAM","ROM, Flash, SSD","RAM, HDD, ROM"],a:0}}];
 var G={cpu:[60,40,150,150],ram:[250,30,90,200],bios:[400,40,100,50],nvme:[380,120,190,40],sata:[380,190,190,40]};
 var TO_SLOT={ram:"ram",hdd:"sata",ssd:"nvme",rom:"bios",reg:"cpu",cache:"cpu"};
 function draw(k){var g=G[TO_SLOT[k]],w=g[2],h=g[3],o="";
@@ -131,15 +148,17 @@ $("go").onclick=function(){
  $("intro").classList.add("hide");$("game").classList.remove("hide");$("hud").classList.remove("hide");
  t0=Date.now();tick=setInterval(function(){$("ht").textContent=fmt(secs())},500);load()};
 function load(){
- var L=LV[lvl];sel=null;done=0;drawWord();
+ var L=LV[lvl];sel=null;done=0;drawWord();if(curLv!=lvl){curLv=lvl;lt0=Date.now()}
  $("hl").textContent=(lvl+1)+"/9";$("lt").textContent=L.t;$("lp").textContent=L.p;
  $("msg").textContent="Choisis un composant, puis clique sur son emplacement.";
  $("board").outerHTML=boardSVG();
- var parts=L.m.map(function(x){return x[0]}).sort(function(){return Math.random()-.5});
- $("parts").innerHTML=parts.map(function(k){return '<button class="part" data-k="'+k+'">'+draw(k)+P[k][0]+'<small>'+P[k][1]+'</small></button>'}).join("");
+ var parts=L.m.map(function(x){return x[0]}).concat(L.x||[]).sort(function(){return Math.random()-.5});
+ $("parts").innerHTML=parts.map(function(k){return L.hard?'<button class="part" data-k="'+k+'">'+P[k][2]+'</button>':'<button class="part" data-k="'+k+'">'+draw(k)+P[k][0]+'<small>'+P[k][1]+'</small></button>'}).join("");
+ if(L.hard)$("msg").textContent="Niveau difficile : noms cachés, intrus possibles, temps limité.";
+ startCd(L.time);
  Array.prototype.forEach.call(document.querySelectorAll(".part"),function(b){b.onclick=function(){
   Array.prototype.forEach.call(document.querySelectorAll(".part"),function(o){o.classList.remove("sel")});
-  sel=b;b.classList.add("sel");$("msg").textContent=P[b.dataset.k][0]+" : où l'installer ?"}});
+  sel=b;b.classList.add("sel");$("msg").textContent=L.hard?"Où installer ce composant ?":P[b.dataset.k][0]+" : où l'installer ?"}});
  Array.prototype.forEach.call(document.querySelectorAll(".slot"),function(s){
   s.onclick=function(){place(s)};s.onkeydown=function(e){if(e.key=="Enter"||e.key==" "){e.preventDefault();place(s)}}})}
 function place(s){
@@ -150,25 +169,43 @@ function place(s){
   s.classList.add("full");fill(s,k);
   sel.disabled=true;sel.classList.remove("sel");sel=null;done++;
   $("msg").textContent="Correct.";
-  if(done==LV[lvl].m.length)setTimeout(next,700)
+  if(done==LV[lvl].m.length){stopCd();setTimeout(afterPlace,700)}
  }else{
   err++;$("he").textContent=err+"/3";s.classList.add("bad");sel.classList.add("bad");
   if(err>=3){eliminate();return}
   var a=s,b=sel;setTimeout(function(){a.classList.remove("bad");b.classList.remove("bad")},400);
-  $("msg").textContent="Mauvais emplacement : "+P[k][0]+" ne va pas là. Relis l'indice de la pièce."}}
+  $("msg").textContent=LV[lvl].hard?"Mauvais emplacement, ou c'est un intrus. Relis les indices.":"Mauvais emplacement : "+P[k][0]+" ne va pas là. Relis l'indice de la pièce."}}
 function showOut(r){
- clearInterval(tick);["intro","game","end"].forEach(function(i){$(i).classList.add("hide")});$("hud").classList.add("hide");
+ stopCd();clearInterval(tick);["intro","game","end"].forEach(function(i){$(i).classList.add("hide")});$("hud").classList.add("hide");
  $("out").classList.remove("hide");
  $("osum").textContent=r.team+" : éliminé au niveau "+r.level+" sur 9, après "+r.time+"."}
 function eliminate(){
  var r={team:$("team").value.trim(),level:lvl+1,time:fmt(secs())};
  try{localStorage.setItem("memo_out",JSON.stringify(r))}catch(e){}
- showOut(r)}
-(function(){try{var r=JSON.parse(localStorage.getItem("memo_out")||"null");if(r)showOut(r)}catch(e){}})();
+ finish("Éliminé");showOut(r)}
+(function(){try{var r=JSON.parse(localStorage.getItem("memo_out")||"null");if(r){try{LAST=JSON.parse(localStorage.getItem("memo_res")||"null")}catch(e){}showOut(r)}}catch(e){}})();
+var cdT=null,cdLeft=0;
+function stopCd(){clearInterval(cdT);cdT=null}
+function startCd(n){stopCd();$("cd").textContent="";if(!n)return;cdLeft=n;
+ var lab=function(){$("cd").textContent="Temps du niveau : "+cdLeft+" s"};lab();
+ cdT=setInterval(function(){cdLeft--;lab();if(cdLeft<=0){stopCd();err++;$("he").textContent=err+"/3";
+  if(err>=3){eliminate();return}
+  $("msg").textContent="Temps écoulé : une erreur est ajoutée et le niveau recommence.";setTimeout(load,900)}},1000)}
+function afterPlace(){var q=LV[lvl].q;if(!q){next();return}showQ(q)}
+function showQ(q){
+ $("cd").textContent="";$("lp").textContent="Dernière étape : réponds à la question pour gagner la lettre.";
+ $("lt").textContent=q.q;
+ var idx=[0,1,2].sort(function(){return Math.random()-.5});
+ $("parts").innerHTML=idx.map(function(i){return '<button class="part" data-i="'+i+'">'+q.o[i]+'</button>'}).join("");
+ $("msg").textContent="Choisis la bonne réponse.";
+ Array.prototype.forEach.call(document.querySelectorAll(".part"),function(b){b.onclick=function(){
+  if(+b.dataset.i==q.a){$("msg").textContent="Bonne réponse.";setTimeout(next,600)}
+  else{err++;$("he").textContent=err+"/3";if(err>=3){eliminate();return}
+   b.classList.add("bad");setTimeout(function(){b.classList.remove("bad")},400);$("msg").textContent="Mauvaise réponse. Réfléchis encore."}}})}
 function next(){
- lvl++;
+ times[lvl]=Math.round((Date.now()-lt0)/1000);lvl++;
  if(lvl<9){load();return}
- clearInterval(tick);drawWord();final=fmt(secs());
+ clearInterval(tick);drawWord();final=fmt(secs());finish("Gagné");
  $("game").classList.add("hide");$("end").classList.remove("hide");
  $("sum").textContent=$("team").value.trim()+" : "+final+", "+err+" erreur(s).";}
 function report(){
@@ -178,6 +215,52 @@ $("mail").onclick=function(){
 $("copy").onclick=function(){
  var r=report();
  (navigator.clipboard?navigator.clipboard.writeText(r):Promise.reject()).then(function(){$("cmsg").textContent="Résultat copié."},function(){$("cmsg").textContent="Copie impossible. Utilise le bouton email."})};
+
+/* ===== Résultats, CSV, classement ===== */
+var SHEET_URL=""; /* colle ici l'URL du Google Apps Script (voir LISEZMOI.txt) */
+var times=[],curLv=-1,lt0=0,leaves=0,LAST=LAST||null;
+var HEAD=["Date","Equipe","Statut","Niveau atteint","Temps total (s)","Erreurs","Sorties de page","N1 (s)","N2 (s)","N3 (s)","N4 (s)","N5 (s)","N6 (s)","N7 (s)","N8 (s)","N9 (s)"];
+function finish(status){
+ LAST={date:new Date().toLocaleString("fr-FR"),team:$("team").value.trim(),status:status,level:status=="Gagné"?9:lvl+1,total:secs(),errors:err,leaves:leaves,times:times.slice(0,9)};
+ while(LAST.times.length<9)LAST.times.push("");
+ try{localStorage.setItem("memo_res",JSON.stringify(LAST))}catch(e){}
+ if(SHEET_URL){try{fetch(SHEET_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify(LAST)}).catch(function(){})}catch(e){}}}
+function toCsv(rows){return "\ufeff"+rows.map(function(r){return r.map(function(c){return '"'+String(c==null?"":c).replace(/"/g,'""')+'"'}).join(";")}).join("\r\n")}
+function saveCsv(rows,name){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([toCsv(rows)],{type:"text/csv;charset=utf-8"}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+function dlCsv(){if(!LAST)return;saveCsv([HEAD,[LAST.date,LAST.team,LAST.status,LAST.level,LAST.total,LAST.errors,LAST.leaves].concat(LAST.times)],"resultat-"+LAST.team+".csv")}
+function esc(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var ADMIN=/[?&]admin\b/.test(location.search),RANKED=[];
+function rank(rows){
+ var d=rows.slice(1).map(function(r){return{r:r,w:r[2]=="Gagné"?0:1,lv:+r[3]||0,t:+r[4]||0,e:+r[5]||0}});
+ d.sort(function(a,b){return a.w-b.w||(a.w?b.lv-a.lv:0)||a.t-b.t||a.e-b.e});
+ return d.map(function(x,i){return [i+1].concat(x.r.slice(1))})}
+function showAdmin(){
+ ["intro","game","end","out"].forEach(function(i){$(i).classList.add("hide")});$("admin").classList.remove("hide");
+ $("aload").onclick=function(){
+  if(!SHEET_URL){$("amsg").textContent="SHEET_URL n'est pas configuré dans index.html.";return}
+  $("amsg").textContent="Chargement...";
+  fetch(SHEET_URL+"?key="+encodeURIComponent($("akey").value)).then(function(r){return r.json()}).then(function(j){
+   if(j.error){$("amsg").textContent="Clé admin incorrecte.";return}
+   var h=["Rang"].concat(HEAD.slice(1));RANKED=[h].concat(rank(j.rows));
+   $("atab").innerHTML="<tr>"+h.map(function(c){return "<th>"+esc(c)+"</th>"}).join("")+"</tr>"+RANKED.slice(1).map(function(r){return "<tr>"+r.map(function(c){return "<td>"+esc(c)+"</td>"}).join("")+"</tr>"}).join("");
+   $("amsg").textContent=(RANKED.length-1)+" participant(s). Classement : les gagnants par temps, puis les éliminés par niveau atteint.";
+   $("acsv").classList.remove("hide")}).catch(function(){$("amsg").textContent="Impossible de charger les résultats."})};
+ $("acsv").onclick=function(){saveCsv(RANKED,"classement.csv")}}
+/* ===== Protection contre les captures (dissuasion) ===== */
+if(ADMIN){showAdmin()}else{
+ var sh=$("shield"),shT;
+ function flash(ms){sh.classList.remove("hide");clearTimeout(shT);if(ms)shT=setTimeout(function(){if(!document.hidden&&document.hasFocus())sh.classList.add("hide")},ms)}
+ document.addEventListener("contextmenu",function(e){e.preventDefault()});
+ ["copy","cut","dragstart"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()})});
+ document.addEventListener("keydown",function(e){
+  var k=e.key;
+  if(k=="PrintScreen"||(e.metaKey&&e.shiftKey&&/^[345s]$/i.test(k))||(e.ctrlKey&&e.shiftKey&&/^s$/i.test(k))){try{navigator.clipboard.writeText("")}catch(x){}flash(1500);e.preventDefault()}
+  if(k=="F12"||(e.ctrlKey&&/^[pPsSuU]$/.test(k))||(e.ctrlKey&&e.shiftKey&&/^[iIjJcC]$/.test(k))){e.preventDefault()}});
+ document.addEventListener("keyup",function(e){if(e.key=="PrintScreen"){try{navigator.clipboard.writeText("")}catch(x){}flash(1500)}});
+ window.addEventListener("blur",function(){flash(0)});
+ window.addEventListener("focus",function(){sh.classList.add("hide")});
+ document.addEventListener("visibilitychange",function(){
+  if(document.hidden){flash(0);if(!$("game").classList.contains("hide"))leaves++}else{sh.classList.add("hide")}})}
 </script>
 </body>
 </html>
