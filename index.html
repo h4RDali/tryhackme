@@ -60,12 +60,12 @@ table{border-collapse:collapse;width:100%;font-size:.85rem}th,td{border-bottom:1
 </style>
 </head>
 <body>
-<header><div class="logo">tryhackme</div><div id="hud" class="hide">Niveau <b id="hl">1/9</b> Temps restant <b id="ht">15:00</b> Erreurs <b id="he">0/3</b></div></header>
+<header><div class="logo">tryhackme</div><div id="hud" class="hide">Niveau <b id="hl">1/9</b> Temps restant <b id="ht">10:00</b> Erreurs <b id="he">0/3</b></div></header>
 <div id="shield" class="hide">Capture d'écran interdite.<br>Reviens sur la page pour continuer.</div>
 <main>
 <section id="intro" class="hero">
 <h1>Assemble le PC.<br>Trouve le mot.</h1>
-<p>9 niveaux, 9 lettres. À chaque niveau, installe les composants mémoire au bon endroit de la carte mère. Les lettres forment le mot secret. 3 erreurs et tu es éliminé directement. Tu as 15 minutes au total. Le premier qui envoie son résultat gagne.</p>
+<p>9 niveaux, 9 lettres. À chaque niveau, installe les composants mémoire au bon endroit de la carte mère. Les lettres forment le mot secret. 3 erreurs et tu es éliminé directement. Tu as 10 minutes au total. Le premier qui envoie son résultat gagne.</p>
 <p><input id="team" placeholder="Ton nom ou nom d'équipe" aria-label="Nom d'équipe" maxlength="40"></p>
 <button class="btn" id="go">Commencer</button>
 </section>
@@ -103,6 +103,7 @@ table{border-collapse:collapse;width:100%;font-size:.85rem}th,td{border-bottom:1
 <p class="cmsg"></p>
 </section>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script>
 var TO="dalihr44@gmail.com", WORD="MÉMORISER".split("");
 var SLOTS={cpu:"Processeur (CPU)",ram:"Barrette RAM",bios:"Puce BIOS",nvme:"Port M.2",sata:"Port SATA"};
@@ -153,7 +154,7 @@ $("go").onclick=function(){
  $("intro").classList.add("hide");$("game").classList.remove("hide");$("hud").classList.remove("hide");
  t0=Date.now();tick=setInterval(function(){var r=LIMIT-secs();$("ht").textContent=fmt(Math.max(r,0));if(r<=0)timeUp()},500);load();finish("En cours")};
 function load(){
- var L=LV[lvl];sel=null;done=0;drawWord();if(curLv!=lvl){curLv=lvl;lt0=Date.now()}
+ var L=LV[lvl];sel=null;done=0;drawWord();
  $("hl").textContent=(lvl+1)+"/9";$("lt").textContent=L.t;$("lp").textContent=L.p;
  $("msg").textContent="Choisis un composant, puis clique sur son emplacement.";
  $("board").outerHTML=boardSVG();
@@ -174,32 +175,27 @@ function place(s){
   s.classList.add("full");fill(s,k);
   sel.disabled=true;sel.classList.remove("sel");sel=null;done++;
   $("msg").textContent="Correct.";
-  if(done==LV[lvl].m.length){stopCd();setTimeout(afterPlace,700)}
+  if(done==LV[lvl].m.length){setTimeout(afterPlace,700)}
  }else{
   err++;$("he").textContent=err+"/3";s.classList.add("bad");sel.classList.add("bad");
   if(err>=3){eliminate();return}
   var a=s,b=sel;setTimeout(function(){a.classList.remove("bad");b.classList.remove("bad")},400);
   $("msg").textContent=LV[lvl].hard?"Mauvais emplacement, ou c'est un intrus. Relis les indices.":"Mauvais emplacement : "+P[k][0]+" ne va pas là. Relis l'indice de la pièce."}}
 function showOut(r){
- stopCd();clearInterval(tick);["intro","game","end"].forEach(function(i){$(i).classList.add("hide")});$("hud").classList.add("hide");
+ clearInterval(tick);["intro","game","end"].forEach(function(i){$(i).classList.add("hide")});$("hud").classList.add("hide");
  $("out").classList.remove("hide");
  var tm=r.why=="time";
  $("otitle").textContent=tm?"Temps écoulé":"Éliminé";
  $("osum").textContent=r.team+" : "+(tm?"temps écoulé":"éliminé")+" au niveau "+r.level+" sur 9, après "+r.time+".";
- $("omsg").textContent=tm?"Les 15 minutes sont terminées. Tu ne peux plus participer.":"Tu as fait 3 erreurs. La partie est terminée et tu ne peux plus participer.";
- $("rtxt2").value=LAST?report():""}
+ $("omsg").textContent=tm?"Les 10 minutes sont terminées. Tu ne peux plus participer.":"Tu as fait 3 erreurs. La partie est terminée et tu ne peux plus participer.";
+ $("rtxt2").value=LAST?report():"";autoCopyAndPromptEmail()}
 function eliminate(){
  var r={team:$("team").value.trim(),level:lvl+1,time:fmt(secs()),why:"err"};
  try{localStorage.setItem("memo_out",JSON.stringify(r))}catch(e){}
  finish("Éliminé");showOut(r)}
 (function(){try{var r=JSON.parse(localStorage.getItem("memo_out")||"null");if(r){try{LAST=JSON.parse(localStorage.getItem("memo_res")||"null")}catch(e){}showOut(r)}}catch(e){}})();
-var cdT=null,cdLeft=0;
-function stopCd(){clearInterval(cdT);cdT=null}
-function startCd(n){stopCd();$("cd").textContent="";if(!n)return;cdLeft=n;
- var lab=function(){$("cd").textContent="Temps du niveau : "+cdLeft+" s"};lab();
- cdT=setInterval(function(){cdLeft--;lab();if(cdLeft<=0){stopCd();err++;$("he").textContent=err+"/3";
-  if(err>=3){eliminate();return}
-  $("msg").textContent="Temps écoulé : une erreur est ajoutée et le niveau recommence.";setTimeout(load,900)}},1000)}
+function stopCd(){}
+function startCd(n){$("cd").textContent=""}
 function afterPlace(){var q=LV[lvl].q;if(!q){next();return}showQ(q)}
 function showQ(q){
  $("cd").textContent="";$("lp").textContent="Dernière étape : réponds à la question pour gagner la lettre.";
@@ -212,44 +208,57 @@ function showQ(q){
   else{err++;$("he").textContent=err+"/3";if(err>=3){eliminate();return}
    b.classList.add("bad");setTimeout(function(){b.classList.remove("bad")},400);$("msg").textContent="Mauvaise réponse. Réfléchis encore."}}})}
 function next(){
- times[lvl]=Math.round((Date.now()-lt0)/1000);lvl++;
+ lvl++;
  if(lvl<9){load();finish("En cours");return}
  clearInterval(tick);drawWord();final=fmt(secs());finish("Gagné");
  $("game").classList.add("hide");$("end").classList.remove("hide");
- $("sum").textContent=$("team").value.trim()+" : "+final+", "+err+" erreur(s).";$("rtxt").value=report()}
+ $("sum").textContent=$("team").value.trim()+" : "+final+", "+err+" erreur(s).";$("rtxt").value=report();autoCopyAndPromptEmail()}
 
 /* ===== Temps total, rapport, email ===== */
-var LIMIT=900;
-function timeUp(){clearInterval(tick);stopCd();
- var r={team:$("team").value.trim(),level:lvl+1,time:fmt(LIMIT),why:"time"};
+var LIMIT=600;
+function timeUp(){clearInterval(tick);var r={team:$("team").value.trim(),level:lvl+1,time:fmt(LIMIT),why:"time"};
  try{localStorage.setItem("memo_out",JSON.stringify(r))}catch(e){}
  finish("Temps écoulé");showOut(r)}
 function report(){var L=LAST||{};
- var t=(L.times||[]).map(function(x,i){return "N"+(i+1)+" : "+(x===""?"-":x+" s")}).join(", ");
- return "Hackathon MÉMORISER\nÉquipe : "+L.team+"\nStatut : "+L.status+"\nNiveau atteint : "+L.level+"/9\nTemps total : "+fmt(Math.min(L.total||0,LIMIT))+"\nErreurs : "+L.errors+"\nSorties de page : "+L.leaves+"\nTemps par niveau : "+t+"\nEnvoyé le : "+L.date}
+ return "Hackathon MÉMORISER\nÉquipe : "+L.team+"\nStatut : "+L.status+"\nNiveau atteint : "+L.level+"/9\nTemps total : "+fmt(Math.min(L.total||0,LIMIT))+"\nErreurs : "+L.errors+"\nSorties de page : "+L.leaves+"\nEnvoyé le : "+L.date}
 function msgAll(t){Array.prototype.forEach.call(document.querySelectorAll(".cmsg"),function(e){e.textContent=t})}
 function copyRes(){var r=report();
  (navigator.clipboard?navigator.clipboard.writeText(r):Promise.reject()).then(function(){msgAll("Résultat copié. Colle-le dans un email à "+TO+".")},function(){msgAll("Copie impossible : utilise le bouton email.")})}
+// EmailJS configuration: replace these 3 values with your EmailJS account values
+var EMAILJS_PUBLIC_KEY="r4jBPEb-yLQ6unF7Z";
+var EMAILJS_SERVICE_ID="service_v42uv3b";
+var EMAILJS_TEMPLATE_ID="template_nyvv8ao";
+var emailSentForId=null;
+function sendResultAuto(){
+ if(!LAST || emailSentForId===LAST.id)return;
+ if(EMAILJS_PUBLIC_KEY.indexOf("YOUR_")===0 || EMAILJS_SERVICE_ID.indexOf("YOUR_")===0 || EMAILJS_TEMPLATE_ID.indexOf("YOUR_")===0){
+  msgAll("EmailJS n'est pas configuré : ajoute les clés EmailJS dans le fichier.");return;
+ }
+ emailSentForId=LAST.id;
+ emailjs.init({publicKey:EMAILJS_PUBLIC_KEY});
+ var params={to_email:TO,team_name:LAST.team,status:LAST.status,level:LAST.level,total_time:fmt(Math.min(LAST.total||0,LIMIT)),errors:LAST.errors,page_exits:LAST.leaves,date:LAST.date,result_report:report()};
+ emailjs.send(EMAILJS_SERVICE_ID,EMAILJS_TEMPLATE_ID,params).then(function(){msgAll("Résultat envoyé automatiquement par email à "+TO+".")},function(err){emailSentForId=null;msgAll("Échec de l'envoi EmailJS. Vérifie la configuration EmailJS.");console.error(err)});
+}
+function autoCopyAndPromptEmail(){var r=report();if(navigator.clipboard){navigator.clipboard.writeText(r).catch(function(){})}sendResultAuto()}
 function mailRes(){location.href="mailto:"+TO+"?subject="+encodeURIComponent("Hackathon MÉMORISER - "+(LAST?LAST.team:""))+"&body="+encodeURIComponent(report())}
 /* ===== Résultats, CSV, classement ===== */
 var SHEET_URL=""; /* colle ici l'URL du Google Apps Script (voir LISEZMOI.txt) */
 var PID="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-var times=[],curLv=-1,lt0=0,leaves=0,LAST=LAST||null;
-var HEAD=["Date","Equipe","Statut","Niveau atteint","Temps total (s)","Erreurs","Sorties de page","N1 (s)","N2 (s)","N3 (s)","N4 (s)","N5 (s)","N6 (s)","N7 (s)","N8 (s)","N9 (s)"];
+var leaves=0,LAST=LAST||null;
+var HEAD=["Date","Equipe","Statut","Niveau atteint","Temps total (s)","Erreurs","Sorties de page"];
 function finish(status){
- LAST={id:PID,date:new Date().toLocaleString("fr-FR"),team:$("team").value.trim(),status:status,level:status=="Gagné"?9:lvl+1,total:secs(),errors:err,leaves:leaves,times:times.slice(0,9)};
- while(LAST.times.length<9)LAST.times.push("");
+ LAST={id:PID,date:new Date().toLocaleString("fr-FR"),team:$("team").value.trim(),status:status,level:status=="Gagné"?9:lvl+1,total:Math.min(secs(),LIMIT),errors:err,leaves:leaves};
  try{localStorage.setItem("memo_res",JSON.stringify(LAST))}catch(e){}
  if(SHEET_URL){try{fetch(SHEET_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify(LAST)}).catch(function(){})}catch(e){}}}
 function toCsv(rows){return "\ufeff"+rows.map(function(r){return r.map(function(c){return '"'+String(c==null?"":c).replace(/"/g,'""')+'"'}).join(";")}).join("\r\n")}
 function saveCsv(rows,name){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([toCsv(rows)],{type:"text/csv;charset=utf-8"}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
-function dlCsv(){if(!LAST)return;saveCsv([HEAD,[LAST.date,LAST.team,LAST.status,LAST.level,LAST.total,LAST.errors,LAST.leaves].concat(LAST.times)],"resultat-"+LAST.team+".csv")}
+function dlCsv(){if(!LAST)return;saveCsv([HEAD,[LAST.date,LAST.team,LAST.status,LAST.level,LAST.total,LAST.errors,LAST.leaves]],"resultat-"+LAST.team+".csv")}
 function esc(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 var ADMIN=/[?&]admin\b/.test(location.search),RANKED=[];
 function rank(rows){
  var d=rows.slice(1).map(function(r){return{r:r,w:r[2]=="Gagné"?0:r[2]=="Éliminé"?1:2,lv:+r[3]||0,t:+r[4]||0,e:+r[5]||0}});
  d.sort(function(a,b){return a.w-b.w||(a.w?b.lv-a.lv:0)||a.t-b.t||a.e-b.e});
- return d.map(function(x,i){return [i+1].concat(x.r.slice(1,16))})}
+ return d.map(function(x,i){return [i+1].concat(x.r.slice(1,7))})}
 function showAdmin(){
  ["intro","game","end","out"].forEach(function(i){$(i).classList.add("hide")});$("admin").classList.remove("hide");
  $("aload").onclick=function(){
