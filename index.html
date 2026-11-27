@@ -51,6 +51,7 @@ input:focus-visible,button:focus-visible{outline:2px solid #fff;outline-offset:2
 .final h2{font-size:3rem;color:var(--red)}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 body{-webkit-user-select:none;user-select:none}input{-webkit-user-select:text;user-select:text}
+textarea{width:100%;background:#0f0f0f;color:var(--tx);border:1px solid var(--line);border-radius:4px;padding:10px;font:.85rem/1.5 monospace;-webkit-user-select:text;user-select:text;margin:8px 0}
 @media print{body{display:none!important}}
 #shield{position:fixed;inset:0;background:#000;color:#fff;z-index:99;display:grid;place-items:center;text-align:center;font:2rem "Bebas Neue",Impact,sans-serif;padding:20px}
 table{border-collapse:collapse;width:100%;font-size:.85rem}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}th{color:var(--mut)}
@@ -59,12 +60,12 @@ table{border-collapse:collapse;width:100%;font-size:.85rem}th,td{border-bottom:1
 </style>
 </head>
 <body>
-<header><div class="logo">tryhackme</div><div id="hud" class="hide">Niveau <b id="hl">1/9</b> Temps <b id="ht">00:00</b> Erreurs <b id="he">0/3</b></div></header>
+<header><div class="logo">tryhackme</div><div id="hud" class="hide">Niveau <b id="hl">1/9</b> Temps restant <b id="ht">15:00</b> Erreurs <b id="he">0/3</b></div></header>
 <div id="shield" class="hide">Capture d'écran interdite.<br>Reviens sur la page pour continuer.</div>
 <main>
 <section id="intro" class="hero">
 <h1>Assemble le PC.<br>Trouve le mot.</h1>
-<p>9 niveaux, 9 lettres. À chaque niveau, installe les composants mémoire au bon endroit de la carte mère. Les lettres forment le mot secret. 3 erreurs et tu es éliminé directement. Le premier qui envoie son résultat gagne.</p>
+<p>9 niveaux, 9 lettres. À chaque niveau, installe les composants mémoire au bon endroit de la carte mère. Les lettres forment le mot secret. 3 erreurs et tu es éliminé directement. Tu as 15 minutes au total. Le premier qui envoie son résultat gagne.</p>
 <p><input id="team" placeholder="Ton nom ou nom d'équipe" aria-label="Nom d'équipe" maxlength="40"></p>
 <button class="btn" id="go">Commencer</button>
 </section>
@@ -85,17 +86,21 @@ table{border-collapse:collapse;width:100%;font-size:.85rem}th,td{border-bottom:1
 <div class="row"><button class="btn grey hide" id="acsv">Télécharger le classement (CSV)</button></div>
 </section>
 <section id="out" class="hide panel final">
-<h2>Éliminé</h2>
+<h2 id="otitle">Éliminé</h2>
 <p id="osum"></p>
-<div class="row"><button class="btn grey" onclick="dlCsv()">Télécharger mon résultat (CSV)</button></div>
-<p>Tu as fait 3 erreurs. La partie est terminée et tu ne peux plus participer.</p>
+<p id="omsg"></p>
+<p>Envoie ton résultat à l'organisateur (dalihr44@gmail.com) : copie-le ou envoie-le par email.</p>
+<textarea id="rtxt2" readonly rows="9"></textarea>
+<div class="row"><button class="btn" onclick="mailRes()">Envoyer par email</button><button class="btn grey" onclick="copyRes()">Copier le résultat</button><button class="btn grey" onclick="dlCsv()">Télécharger (CSV)</button></div>
+<p class="cmsg"></p>
 </section>
 <section id="end" class="hide panel final">
 <h2>Mot trouvé : MÉMORISER</h2>
 <p id="sum"></p>
-<p>Envoie ton résultat pour valider ta place. L'heure d'envoi de l'email départage les équipes.</p>
-<div class="row"><button class="btn" id="mail">Envoyer le résultat par email</button><button class="btn grey" id="copy">Copier le résultat</button><button class="btn grey" onclick="dlCsv()">Télécharger mon résultat (CSV)</button></div>
-<p id="cmsg"></p>
+<p>Envoie ton résultat à l'organisateur (dalihr44@gmail.com) : copie-le ou envoie-le par email. L'heure d'envoi départage les équipes.</p>
+<textarea id="rtxt" readonly rows="9"></textarea>
+<div class="row"><button class="btn" onclick="mailRes()">Envoyer par email</button><button class="btn grey" onclick="copyRes()">Copier le résultat</button><button class="btn grey" onclick="dlCsv()">Télécharger (CSV)</button></div>
+<p class="cmsg"></p>
 </section>
 </main>
 <script>
@@ -146,7 +151,7 @@ function drawWord(){$("word").innerHTML=WORD.map(function(c,i){return '<div clas
 $("go").onclick=function(){
  if(!$("team").value.trim()){$("team").focus();return}
  $("intro").classList.add("hide");$("game").classList.remove("hide");$("hud").classList.remove("hide");
- t0=Date.now();tick=setInterval(function(){$("ht").textContent=fmt(secs())},500);load()};
+ t0=Date.now();tick=setInterval(function(){var r=LIMIT-secs();$("ht").textContent=fmt(Math.max(r,0));if(r<=0)timeUp()},500);load();finish("En cours")};
 function load(){
  var L=LV[lvl];sel=null;done=0;drawWord();if(curLv!=lvl){curLv=lvl;lt0=Date.now()}
  $("hl").textContent=(lvl+1)+"/9";$("lt").textContent=L.t;$("lp").textContent=L.p;
@@ -178,9 +183,13 @@ function place(s){
 function showOut(r){
  stopCd();clearInterval(tick);["intro","game","end"].forEach(function(i){$(i).classList.add("hide")});$("hud").classList.add("hide");
  $("out").classList.remove("hide");
- $("osum").textContent=r.team+" : éliminé au niveau "+r.level+" sur 9, après "+r.time+"."}
+ var tm=r.why=="time";
+ $("otitle").textContent=tm?"Temps écoulé":"Éliminé";
+ $("osum").textContent=r.team+" : "+(tm?"temps écoulé":"éliminé")+" au niveau "+r.level+" sur 9, après "+r.time+".";
+ $("omsg").textContent=tm?"Les 15 minutes sont terminées. Tu ne peux plus participer.":"Tu as fait 3 erreurs. La partie est terminée et tu ne peux plus participer.";
+ $("rtxt2").value=LAST?report():""}
 function eliminate(){
- var r={team:$("team").value.trim(),level:lvl+1,time:fmt(secs())};
+ var r={team:$("team").value.trim(),level:lvl+1,time:fmt(secs()),why:"err"};
  try{localStorage.setItem("memo_out",JSON.stringify(r))}catch(e){}
  finish("Éliminé");showOut(r)}
 (function(){try{var r=JSON.parse(localStorage.getItem("memo_out")||"null");if(r){try{LAST=JSON.parse(localStorage.getItem("memo_res")||"null")}catch(e){}showOut(r)}}catch(e){}})();
@@ -204,24 +213,31 @@ function showQ(q){
    b.classList.add("bad");setTimeout(function(){b.classList.remove("bad")},400);$("msg").textContent="Mauvaise réponse. Réfléchis encore."}}})}
 function next(){
  times[lvl]=Math.round((Date.now()-lt0)/1000);lvl++;
- if(lvl<9){load();return}
+ if(lvl<9){load();finish("En cours");return}
  clearInterval(tick);drawWord();final=fmt(secs());finish("Gagné");
  $("game").classList.add("hide");$("end").classList.remove("hide");
- $("sum").textContent=$("team").value.trim()+" : "+final+", "+err+" erreur(s).";}
-function report(){
- return "Hackathon MÉMORISER\nÉquipe : "+$("team").value.trim()+"\nMot trouvé : MÉMORISER\nTemps : "+final+"\nErreurs : "+err+"\nEnvoyé le : "+new Date().toLocaleString("fr-FR")}
-$("mail").onclick=function(){
- location.href="mailto:"+TO+"?subject="+encodeURIComponent("Hackathon MÉMORISER - "+$("team").value.trim())+"&body="+encodeURIComponent(report())};
-$("copy").onclick=function(){
- var r=report();
- (navigator.clipboard?navigator.clipboard.writeText(r):Promise.reject()).then(function(){$("cmsg").textContent="Résultat copié."},function(){$("cmsg").textContent="Copie impossible. Utilise le bouton email."})};
+ $("sum").textContent=$("team").value.trim()+" : "+final+", "+err+" erreur(s).";$("rtxt").value=report()}
 
+/* ===== Temps total, rapport, email ===== */
+var LIMIT=900;
+function timeUp(){clearInterval(tick);stopCd();
+ var r={team:$("team").value.trim(),level:lvl+1,time:fmt(LIMIT),why:"time"};
+ try{localStorage.setItem("memo_out",JSON.stringify(r))}catch(e){}
+ finish("Temps écoulé");showOut(r)}
+function report(){var L=LAST||{};
+ var t=(L.times||[]).map(function(x,i){return "N"+(i+1)+" : "+(x===""?"-":x+" s")}).join(", ");
+ return "Hackathon MÉMORISER\nÉquipe : "+L.team+"\nStatut : "+L.status+"\nNiveau atteint : "+L.level+"/9\nTemps total : "+fmt(Math.min(L.total||0,LIMIT))+"\nErreurs : "+L.errors+"\nSorties de page : "+L.leaves+"\nTemps par niveau : "+t+"\nEnvoyé le : "+L.date}
+function msgAll(t){Array.prototype.forEach.call(document.querySelectorAll(".cmsg"),function(e){e.textContent=t})}
+function copyRes(){var r=report();
+ (navigator.clipboard?navigator.clipboard.writeText(r):Promise.reject()).then(function(){msgAll("Résultat copié. Colle-le dans un email à "+TO+".")},function(){msgAll("Copie impossible : utilise le bouton email.")})}
+function mailRes(){location.href="mailto:"+TO+"?subject="+encodeURIComponent("Hackathon MÉMORISER - "+(LAST?LAST.team:""))+"&body="+encodeURIComponent(report())}
 /* ===== Résultats, CSV, classement ===== */
 var SHEET_URL=""; /* colle ici l'URL du Google Apps Script (voir LISEZMOI.txt) */
+var PID="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 var times=[],curLv=-1,lt0=0,leaves=0,LAST=LAST||null;
 var HEAD=["Date","Equipe","Statut","Niveau atteint","Temps total (s)","Erreurs","Sorties de page","N1 (s)","N2 (s)","N3 (s)","N4 (s)","N5 (s)","N6 (s)","N7 (s)","N8 (s)","N9 (s)"];
 function finish(status){
- LAST={date:new Date().toLocaleString("fr-FR"),team:$("team").value.trim(),status:status,level:status=="Gagné"?9:lvl+1,total:secs(),errors:err,leaves:leaves,times:times.slice(0,9)};
+ LAST={id:PID,date:new Date().toLocaleString("fr-FR"),team:$("team").value.trim(),status:status,level:status=="Gagné"?9:lvl+1,total:secs(),errors:err,leaves:leaves,times:times.slice(0,9)};
  while(LAST.times.length<9)LAST.times.push("");
  try{localStorage.setItem("memo_res",JSON.stringify(LAST))}catch(e){}
  if(SHEET_URL){try{fetch(SHEET_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify(LAST)}).catch(function(){})}catch(e){}}}
@@ -231,9 +247,9 @@ function dlCsv(){if(!LAST)return;saveCsv([HEAD,[LAST.date,LAST.team,LAST.status,
 function esc(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 var ADMIN=/[?&]admin\b/.test(location.search),RANKED=[];
 function rank(rows){
- var d=rows.slice(1).map(function(r){return{r:r,w:r[2]=="Gagné"?0:1,lv:+r[3]||0,t:+r[4]||0,e:+r[5]||0}});
+ var d=rows.slice(1).map(function(r){return{r:r,w:r[2]=="Gagné"?0:r[2]=="Éliminé"?1:2,lv:+r[3]||0,t:+r[4]||0,e:+r[5]||0}});
  d.sort(function(a,b){return a.w-b.w||(a.w?b.lv-a.lv:0)||a.t-b.t||a.e-b.e});
- return d.map(function(x,i){return [i+1].concat(x.r.slice(1))})}
+ return d.map(function(x,i){return [i+1].concat(x.r.slice(1,16))})}
 function showAdmin(){
  ["intro","game","end","out"].forEach(function(i){$(i).classList.add("hide")});$("admin").classList.remove("hide");
  $("aload").onclick=function(){
@@ -243,7 +259,8 @@ function showAdmin(){
    if(j.error){$("amsg").textContent="Clé admin incorrecte.";return}
    var h=["Rang"].concat(HEAD.slice(1));RANKED=[h].concat(rank(j.rows));
    $("atab").innerHTML="<tr>"+h.map(function(c){return "<th>"+esc(c)+"</th>"}).join("")+"</tr>"+RANKED.slice(1).map(function(r){return "<tr>"+r.map(function(c){return "<td>"+esc(c)+"</td>"}).join("")+"</tr>"}).join("");
-   $("amsg").textContent=(RANKED.length-1)+" participant(s). Classement : les gagnants par temps, puis les éliminés par niveau atteint.";
+   var R=RANKED.slice(1),g=R.filter(function(r){return r[2]=="Gagné"}).length,el=R.filter(function(r){return r[2]=="Éliminé"}).length;
+   $("amsg").textContent=R.length+" joueur(s) entrés : "+g+" gagnant(s), "+el+" éliminé(s), "+(R.length-g-el)+" en cours ou abandon. Ordre : gagnants par temps, éliminés puis en cours par niveau atteint.";
    $("acsv").classList.remove("hide")}).catch(function(){$("amsg").textContent="Impossible de charger les résultats."})};
  $("acsv").onclick=function(){saveCsv(RANKED,"classement.csv")}}
 /* ===== Protection contre les captures (dissuasion) ===== */
@@ -251,7 +268,7 @@ if(ADMIN){showAdmin()}else{
  var sh=$("shield"),shT;
  function flash(ms){sh.classList.remove("hide");clearTimeout(shT);if(ms)shT=setTimeout(function(){if(!document.hidden&&document.hasFocus())sh.classList.add("hide")},ms)}
  document.addEventListener("contextmenu",function(e){e.preventDefault()});
- ["copy","cut","dragstart"].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()})});
+ ["copy","cut","dragstart"].forEach(function(t){document.addEventListener(t,function(e){if(e.target&&e.target.tagName=="TEXTAREA")return;e.preventDefault()})});
  document.addEventListener("keydown",function(e){
   var k=e.key;
   if(k=="PrintScreen"||(e.metaKey&&e.shiftKey&&/^[345s]$/i.test(k))||(e.ctrlKey&&e.shiftKey&&/^s$/i.test(k))){try{navigator.clipboard.writeText("")}catch(x){}flash(1500);e.preventDefault()}
